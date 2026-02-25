@@ -1,5 +1,6 @@
 package edu.gvsu.cis.dyslexia
 
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,21 +44,56 @@ class AppViewModel : ViewModel() {
 
     data class Letter(val character: Char = '#', val point: Int = 1)
 
+    data class WordRecord(val secretWord: String, val points: Int = 0, val moves: Int = 0,
+                          val seconds: Long = 0L)
+
+    private val _gameHistory = MutableStateFlow(listOf<WordRecord>())
+    val gameHistory = _gameHistory.asStateFlow()
+
+
+    private val _wordLengthRange = MutableStateFlow(3..15)
+    val wordLengthRange = _wordLengthRange.asStateFlow()
+
+
+    fun setWordLengthRange(range: IntRange) {
+        _wordLengthRange.value = range
+    }
+
+    // Setting the default background color to light pink
+    private val _letterBgColor = MutableStateFlow(Color(0xFFFFC0CB))
+    val letterBgColor = _letterBgColor.asStateFlow()
+
+    fun setLetterBgColor(r: Float, g: Float, b: Float) {
+        _letterBgColor.value = Color(r, g, b)
+    }
+
     init {
         selectNewWord()
     }
 
     fun selectNewWord() {
-        val newWord = wordStock.random().uppercase()
+
+        // Making sure the new word is in the chosen word length range
+        val range = _wordLengthRange.value
+        val filteredWords = wordStock.filter { it.length in range }
+
+        val newWord = filteredWords.random().uppercase()
         _selectedWord.value = newWord
-        _letters.value = newWord.map {char -> Letter(char, letterScore[char] ?:
-        1)}.shuffled()
-        // Updating the move count and time of the game
-        _removedLetter.value =  null
+        _letters.value = newWord.map { char -> Letter(char, letterScore[char] ?: 1) }.shuffled()
+
+
+        _removedLetter.value = null
         _wordMoveCount.value = 0
         _startTimeMillis = System.currentTimeMillis()
         _solved.value = false
 
+        // Record incomplete previous word
+        if (!_solved.value && _selectedWord.value.isNotEmpty()) {
+            val elapsedTime = (System.currentTimeMillis() - _startTimeMillis) / 1000
+            _gameHistory.update {
+                it + WordRecord(_selectedWord.value, 0, _wordMoveCount.value, elapsedTime)
+            }
+        }
     }
 
     fun removeLetterAt(pos: Int) {
@@ -103,6 +139,15 @@ class AppViewModel : ViewModel() {
 
             _score.value += wordScore
             _solved.value = true
+
+            // Recording game history as complete
+            _gameHistory.update {
+                it + WordRecord(selectedWord.value,wordScore,
+                    _wordMoveCount.value,solvedTime/1000)
+            }
+
+
+
         }
     }
 
@@ -120,5 +165,26 @@ class AppViewModel : ViewModel() {
     fun wordSolved(): Boolean {
         return _letters.value.map { it?.character ?: "" }.joinToString("") == _selectedWord.value
     }
-}
 
+    fun sortByWord() {
+        _gameHistory.update {
+            it.sortedBy { it.secretWord }
+        }
+    }
+    fun sortByPoints() {
+        _gameHistory.update {
+            it.sortedBy { it.points }
+        }
+    }
+    fun sortByMoves() {
+        _gameHistory.update {
+            it.sortedByDescending { it.moves }
+        }
+    }
+    fun sortByTime() {
+        _gameHistory.update {
+            it.sortedByDescending { it.seconds }
+        }
+    }
+
+}

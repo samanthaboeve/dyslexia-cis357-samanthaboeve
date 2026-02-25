@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -38,11 +39,14 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import edu.gvsu.cis.dyslexia.ui.theme.DyslexiaTheme
 import kotlin.math.roundToInt
 
 @Composable
-fun WordScreen(modifier: Modifier = Modifier, viewModel: AppViewModel) {
+fun WordScreen(modifier: Modifier = Modifier, viewModel: AppViewModel,
+               goToSettings: ()-> Unit,
+               goToHistory:()-> Unit ) {
     val letters by viewModel.letters.collectAsState()
     val removedLetter by viewModel.removedLetter.collectAsState()
 
@@ -58,6 +62,8 @@ fun WordScreen(modifier: Modifier = Modifier, viewModel: AppViewModel) {
     val letterSize = remember(letters) {
         (0.8 * screenWidth / letters.size).roundToInt()
     }
+
+    val bgColor by viewModel.letterBgColor.collectAsState()
 
     // UI variables and logic for drag control
     var textBoxSize by remember { mutableStateOf(IntSize.Zero) }
@@ -106,8 +112,20 @@ fun WordScreen(modifier: Modifier = Modifier, viewModel: AppViewModel) {
         modifier = modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Button(onClick = { viewModel.selectNewWord() }) {
-            Text("New Word")
+        Row {
+            Button(onClick = { viewModel.selectNewWord() }) {
+                Text("New Word")
+            }
+            Spacer(modifier = Modifier.width(16.dp))
+
+            Button(onClick = goToSettings) {
+                Text("Settings")
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Button(onClick = goToHistory) {
+                Text("History")
+            }
         }
 
         // Adding the number of moves and total score per word
@@ -143,7 +161,8 @@ fun WordScreen(modifier: Modifier = Modifier, viewModel: AppViewModel) {
                 BigLetter(
                     letter = removed,
                     size = letterSize.dp,
-                    modifier = Modifier.offset {
+                    bgColor = bgColor,
+                    modifier = Modifier.offset{
                         val offCenter = dragBeginAt.x - textBoxSize.width / 2
                         if (blankBoxIndex == null)
                             IntOffset.Zero
@@ -161,7 +180,7 @@ fun WordScreen(modifier: Modifier = Modifier, viewModel: AppViewModel) {
                     .background(Color.Gray)
             ) {
                 letters.forEach { letter ->
-                    BigLetter(letter = letter, size = letterSize.dp)
+                    BigLetter(letter = letter, size = letterSize.dp, bgColor = bgColor)
                 }
 
             }
@@ -182,12 +201,12 @@ fun WordScreen(modifier: Modifier = Modifier, viewModel: AppViewModel) {
                         contentAlignment = Alignment.Center
                     ){
                         Text(
-                        text = "Congratulations!\nYou solved $selectedWord!\nMoves: $moveCount\nTime: $seconds seconds",
-                        color = Color.Black,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(16.dp)
-                    )
+                            text = "Congratulations!\nYou solved $selectedWord!\nMoves: $moveCount\nTime: $seconds seconds",
+                            color = Color.Black,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(16.dp)
+                        )
                     }
 
                 }
@@ -196,35 +215,32 @@ fun WordScreen(modifier: Modifier = Modifier, viewModel: AppViewModel) {
     }
 }
 
-
-
 @Composable
 fun BigLetter(
     modifier: Modifier = Modifier,
     size: Dp,
-    letter: AppViewModel.Letter?
+    letter: AppViewModel.Letter?,
+    bgColor: Color
 ) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            // Changing the letter box color to light pink
-            .background(if (letter != null) Color(0xFFFFC0CB) else Color.White)
+            // Using the color picker to change the background color
+            .background(if (letter != null) bgColor else Color.White)
             .size(size)
             .border(1.dp, Color.Black, shape = RoundedCornerShape(4.dp))
     ) {
         if (letter != null) {
             // Main letter in the center
-            Text(
-                text = letter.character.toString(),
+            Text(letter.character.toString(),
                 fontSize = (0.6 * size.value).sp
             )
             // Numeric score in the top-right corner
             Text(
-                text = letter.point.toString(),
+                letter.point.toString(),
                 fontSize = (0.25 * size.value).sp,
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(2.dp)
+                    .align(Alignment.BottomEnd).padding(2.dp)
             )
         }
     }
@@ -234,6 +250,8 @@ fun BigLetter(
 @Composable
 fun WordScreenPreview() {
     DyslexiaTheme {
-        WordScreen(viewModel = AppViewModel())
+        WordScreen(viewModel = viewModel(),
+            goToHistory = {},
+            goToSettings = {})
     }
 }
