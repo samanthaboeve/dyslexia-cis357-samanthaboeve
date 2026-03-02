@@ -53,8 +53,8 @@ fun ListHistoryScreen(
 
 
                 // Making the color light green for complete and light red for incomplete
-                val gameColor = if (record.points > 0) Color(0xFFD0F0C0)
-                else Color(0xFFFFC0C0)
+                val gameColor = if (record.points > 0) Color.Green
+                else Color.Red
 
                 Row(
                     modifier = Modifier
